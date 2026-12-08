@@ -8,7 +8,7 @@ export default function NotFound() {
   return (
     <Container className="flex flex-col items-center gap-4 pt-[calc(var(--nav-h)+96px)] pb-20 text-center">
       <span
-        className="bg-gradient-to-br from-flame to-foreground bg-clip-text font-display text-[clamp(5rem,16vw,10rem)] leading-none font-bold text-transparent italic"
+        className="font-display text-[clamp(5rem,16vw,10rem)] leading-none font-bold text-flame italic"
         aria-hidden="true"
       >
         404

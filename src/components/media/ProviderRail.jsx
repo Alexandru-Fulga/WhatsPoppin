@@ -2,16 +2,19 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FEATURED_PROVIDERS, imageUrl, tmdb } from '../../api/tmdb'
 import { useFetch } from '../../hooks/useFetch'
+import { useWatchRegion } from '../../hooks/useWatchRegion'
 import Container from '../ui/Container'
 import MediaTypeToggle from '../ui/MediaTypeToggle'
 import Reveal from '../ui/Reveal'
 import SectionHeader from '../ui/SectionHeader'
+import WatchRegionSelect from './WatchRegionSelect'
 
 export default function ProviderRail() {
   const [mediaType, setMediaType] = useState('movie')
-  const { data, loading } = useFetch(
-    (signal) => tmdb.watchProviders(mediaType, undefined, signal),
-    [mediaType]
+  const [region] = useWatchRegion()
+  const { data, loading, error, retry } = useFetch(
+    (signal) => tmdb.watchProviders(mediaType, region, signal),
+    [mediaType, region]
   )
 
   const providers = useMemo(() => {
@@ -34,7 +37,10 @@ export default function ProviderRail() {
           eyebrow="Streaming"
           title="Browse by streaming service"
         >
-          <MediaTypeToggle value={mediaType} onChange={setMediaType} />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <WatchRegionSelect />
+            <MediaTypeToggle value={mediaType} onChange={setMediaType} />
+          </div>
         </SectionHeader>
 
         {loading ? (
@@ -49,6 +55,13 @@ export default function ProviderRail() {
               </div>
             ))}
           </div>
+        ) : error ? (
+          <p role="status" className="text-sm text-soft">
+            Couldn’t load streaming services.{' '}
+            <button type="button" className="font-semibold underline" onClick={retry}>Try again</button>
+          </p>
+        ) : providers.length === 0 ? (
+          <p className="text-sm text-soft">No featured streaming services for this country.</p>
         ) : (
           <Reveal
             className="flex flex-wrap gap-x-3 gap-y-5"

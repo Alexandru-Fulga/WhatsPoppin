@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { tmdb } from '../api/tmdb'
 import GenreExplorer from '../components/media/GenreExplorer'
@@ -70,6 +70,9 @@ export default function Home() {
 
   const [trailer, setTrailer] = useState(null)
   const [trailerLoading, setTrailerLoading] = useState(false)
+  const trailerRequest = useRef(null)
+
+  useEffect(() => () => trailerRequest.current?.abort(), [])
 
   const heroItems = useMemo(
     () =>
@@ -79,21 +82,26 @@ export default function Home() {
     [trending]
   )
 
-  const handleWatchTrailer = async (item) => {
+  const handleWatchTrailer = async (item, trigger) => {
+    if (trailerRequest.current) return
+    const request = new AbortController()
+    trailerRequest.current = request
     const type = getMediaType(item)
     setTrailerLoading(true)
     try {
-      const details = await tmdb.details(type, item.id)
+      const details = await tmdb.details(type, item.id, request.signal)
+      if (request.signal.aborted) return
       const video = getTrailer(details.videos?.results)
       if (video) {
-        setTrailer({ video, title: getTitle(item) })
+        setTrailer({ video, title: getTitle(item), trigger })
       } else {
         navigate(`/${type}/${item.id}`)
       }
     } catch {
-      navigate(`/${type}/${item.id}`)
+      if (!request.signal.aborted) navigate(`/${type}/${item.id}`)
     } finally {
-      setTrailerLoading(false)
+      trailerRequest.current = null
+      if (!request.signal.aborted) setTrailerLoading(false)
     }
   }
 
@@ -135,7 +143,7 @@ export default function Home() {
       />
 
       <RowSection
-        eyebrow="Critically acclaimed"
+        eyebrow="Highest audience scores"
         title="Top Rated Movies"
         fetcher={(signal) => tmdb.topRatedMovies(1, signal)}
         viewAllHref="/movies?sort=top_rated"
@@ -172,6 +180,7 @@ export default function Home() {
         <TrailerModal
           videoKey={trailer.video.key}
           title={trailer.title}
+          returnFocus={trailer.trigger}
           onClose={() => setTrailer(null)}
         />
       )}

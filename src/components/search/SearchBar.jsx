@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { imageUrl, tmdb } from '../../api/tmdb'
 import { useDebounce } from '../../hooks/useDebounce'
@@ -18,48 +18,51 @@ export default function SearchBar({
   variant = 'light',
 }) {
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState([])
-  const [loading, setLoading] = useState(false)
+  const [response, setResponse] = useState(null)
   const [open, setOpen] = useState(false)
   const [highlighted, setHighlighted] = useState(-1)
-  const debounced = useDebounce(query, 320)
+  const term = query.trim()
+  const debounced = useDebounce(term, 320)
+  const pending = term !== debounced || response?.term !== term
+  const results = pending ? [] : response.items
+  const showDropdown = open && term.length >= 2
+  const listId = useId()
+  const activeOption = showDropdown && highlighted >= 0 ? `${listId}-${highlighted}` : undefined
   const rootRef = useRef(null)
   const dropdownRef = useRef(null)
   const navigate = useNavigate()
 
   useEffect(() => {
-    const term = debounced.trim()
-    if (term.length < 2) {
-      setResults([])
-      setLoading(false)
-      return undefined
-    }
-
+    if (debounced.length < 2) return undefined
     const controller = new AbortController()
-    setLoading(true)
 
     tmdb
-      .searchMulti(term, 1, controller.signal)
+      .searchMulti(debounced, 1, controller.signal)
       .then((data) => {
-        setResults((data.results ?? []).slice(0, 7))
-        setLoading(false)
+        if (controller.signal.aborted) return
+        setResponse({ term: debounced, items: (data.results ?? []).slice(0, 7) })
+        setHighlighted(-1)
       })
-      .catch((error) => {
-        if (error.name !== 'AbortError') setLoading(false)
+      .catch(() => {
+        if (controller.signal.aborted) return
+        setResponse({ term: debounced, items: [], failed: true })
+        setHighlighted(-1)
       })
 
     return () => controller.abort()
   }, [debounced])
 
-  useEffect(() => {
+  const changeQuery = (value) => {
+    setQuery(value)
     setHighlighted(-1)
-    setOpen(query.trim().length >= 2)
-  }, [query])
+    setOpen(value.trim().length >= 2)
+  }
 
   useEffect(() => {
     const handleClick = (event) => {
       if (rootRef.current && !rootRef.current.contains(event.target)) {
         setOpen(false)
+        setHighlighted(-1)
       }
     }
     document.addEventListener('mousedown', handleClick)
@@ -98,68 +101,83 @@ export default function SearchBar({
       return
     }
 
-    const term = query.trim()
     if (term) navigate(`/search?q=${encodeURIComponent(term)}`)
   }
 
   const handleSubmit = (event) => {
     event.preventDefault()
-    if (highlighted >= 0 && results[highlighted]) {
-      goTo(results[highlighted])
-    } else {
-      goTo(null)
-    }
+    if (term) goTo(showDropdown ? results[highlighted] : null)
   }
 
   const handleKeyDown = (event) => {
-    if (event.key === 'ArrowDown') {
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'ArrowDown' && term.length >= 2) {
       event.preventDefault()
       setOpen(true)
-      setHighlighted((index) => Math.min(index + 1, results.length - 1))
-    } else if (event.key === 'ArrowUp') {
+      setHighlighted((index) => Math.min(index + 1, results.length))
+    } else if (event.key === 'ArrowUp' && showDropdown) {
       event.preventDefault()
       setHighlighted((index) => Math.max(index - 1, -1))
-    } else if (event.key === 'Escape') {
+    } else if (event.key === 'Escape' && showDropdown) {
+      event.preventDefault()
+      event.stopPropagation()
       setOpen(false)
-      event.currentTarget.blur()
+      setHighlighted(-1)
     }
   }
 
-  const showDropdown = open && query.trim().length >= 2
+  useEffect(() => {
+    if (activeOption) {
+      document.getElementById(activeOption)?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    }
+  }, [activeOption])
 
   return (
     <form
       className="relative w-full"
       ref={rootRef}
       role="search"
+      aria-label="Quick search"
       onSubmit={handleSubmit}
+      onBlur={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget)) return
+        setOpen(false)
+        setHighlighted(-1)
+      }}
     >
       <SearchInput
         value={query}
-        onChange={setQuery}
-        onFocus={() => query.trim().length >= 2 && setOpen(true)}
+        onChange={changeQuery}
+        onFocus={() => term.length >= 2 && setOpen(true)}
         onKeyDown={handleKeyDown}
         variant={variant}
         autoFocus={autoFocus}
+        combobox={{
+          role: 'combobox',
+          'aria-autocomplete': 'list',
+          'aria-expanded': showDropdown,
+          'aria-controls': showDropdown ? listId : undefined,
+          'aria-activedescendant': activeOption,
+        }}
       />
 
       {showDropdown && (
         <div
-          className="search-dropdown absolute inset-x-0 top-[calc(100%+10px)] z-100 rounded-2xl border border-border bg-surface p-2 shadow-float max-[560px]:fixed max-[560px]:inset-x-4 max-[560px]:top-[calc(var(--nav-h)+10px)] min-[561px]:min-w-[360px]"
+          className="search-dropdown absolute inset-x-0 top-[calc(100%+10px)] z-100 max-h-[min(60dvh,34rem)] overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-float min-[981px]:right-0 min-[981px]:left-auto min-[981px]:w-[max(100%,360px)]"
           ref={dropdownRef}
         >
-          {loading && (
-            <p className="px-3 py-3.5 text-[0.88rem] text-muted">Searching…</p>
+          {pending && (
+            <p role="status" className="px-3 py-3.5 text-[0.88rem] text-muted">Searching…</p>
           )}
 
-          {!loading && results.length === 0 && (
-            <p className="px-3 py-3.5 text-[0.88rem] text-muted">
-              No matches for “{query.trim()}”. Press Enter to search anyway.
+          {!pending && results.length === 0 && (
+            <p role="status" className="px-3 py-3.5 text-[0.88rem] text-muted">
+              {response.failed ? 'Suggestions couldn’t load. Press Enter to search.' : `No matches for “${term}”.`}
             </p>
           )}
 
-          {!loading &&
-            results.map((item, index) => {
+          <div id={listId} role="listbox" aria-label="Search suggestions">
+            {results.map((item, index) => {
               const isPerson = item.media_type === 'person'
               const type = isPerson ? 'person' : getMediaType(item)
               const title = getTitle(item)
@@ -176,11 +194,16 @@ export default function SearchBar({
               return (
                 <button
                   type="button"
+                  id={`${listId}-${index}`}
+                  role="option"
+                  aria-selected={index === highlighted}
+                  tabIndex={-1}
                   key={`${type}-${item.id}`}
                   className={`search-dropdown__item flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors duration-200 ${
                     index === highlighted ? 'bg-surface-muted' : 'hover:bg-surface-muted'
                   }`}
                   onMouseEnter={() => setHighlighted(index)}
+                  onMouseDown={(event) => event.preventDefault()}
                   onClick={() => goTo(item)}
                 >
                   <span className="grid h-14 w-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-border">
@@ -210,15 +233,20 @@ export default function SearchBar({
               )
             })}
 
-          {!loading && (
             <button
               type="button"
-              className="mt-1 w-full rounded-b-xl border-t border-border px-3 py-3 text-center text-[0.85rem] font-semibold text-flame transition-colors duration-200 hover:bg-flame/10"
+              id={`${listId}-${results.length}`}
+              role="option"
+              aria-selected={highlighted === results.length}
+              tabIndex={-1}
+              className={`mt-1 w-full rounded-b-xl border-t border-border px-3 py-3 text-center text-[0.85rem] font-semibold text-foreground transition-colors duration-200 hover:bg-surface-muted ${highlighted === results.length ? 'bg-surface-muted' : ''}`}
+              onMouseEnter={() => setHighlighted(results.length)}
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => goTo(null)}
             >
-              See all results for “{query.trim()}”
+              See all results for “{term}”
             </button>
-          )}
+          </div>
         </div>
       )}
     </form>

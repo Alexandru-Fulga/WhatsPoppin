@@ -81,6 +81,9 @@ export const tmdb = {
   searchTv: (query, page = 1, signal) =>
     request('/search/tv', { query, page, include_adult: false }, signal),
 
+  searchPerson: (query, page = 1, signal) =>
+    request('/search/person', { query, page, include_adult: false }, signal),
+
   details: (mediaType, id, signal) =>
     request(
       `/${mediaType}/${id}`,

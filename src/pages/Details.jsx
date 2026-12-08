@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { imageUrl, tmdb } from '../api/tmdb'
 import CastList from '../components/media/CastList'
@@ -19,6 +19,7 @@ import {
   CheckIcon,
   ClockIcon,
   ExternalLinkIcon,
+  GlobeIcon,
   LinkIcon,
   PlayIcon,
   StarIcon,
@@ -284,6 +285,7 @@ export default function Details({ mediaType }) {
 
   const [activeVideo, setActiveVideo] = useState(null)
   const [copied, setCopied] = useState(false)
+  const providersRef = useRef(null)
 
   useDocumentTitle(details ? getTitle(details) : null)
 
@@ -355,8 +357,8 @@ export default function Details({ mediaType }) {
           <div className="scrim-details absolute inset-0" />
         </div>
 
-        <Container className="relative z-2 flex gap-[46px] pt-[calc(var(--nav-h)+60px)] pb-[68px] max-[820px]:flex-col max-[820px]:gap-7 max-[820px]:pb-[52px]">
-          <div className="grid aspect-[2/3] w-[272px] shrink-0 place-items-center overflow-hidden rounded-2xl bg-ink-deep shadow-float max-[820px]:w-[190px]">
+        <Container className="relative z-2 flex gap-[46px] pt-[calc(var(--nav-h)+60px)] pb-[68px] max-[820px]:flex-col max-[820px]:gap-7 max-[820px]:pb-[52px] max-sm:gap-5 max-sm:pt-[calc(var(--nav-h)+28px)] max-sm:pb-9">
+          <div className="grid aspect-[2/3] w-[272px] shrink-0 place-items-center overflow-hidden rounded-2xl bg-ink-deep shadow-float max-[820px]:w-[190px] max-sm:w-[128px]">
             {poster ? (
               <img src={poster} alt={`${title} poster`} className="size-full object-cover" />
             ) : (
@@ -429,14 +431,24 @@ export default function Details({ mediaType }) {
               </div>
             )}
 
-            <p className="max-w-[740px] text-base leading-[1.75] text-cloud/85">
+            <p className="max-w-[740px] text-base leading-[1.75] text-cloud/85 max-sm:order-1">
               {details.overview ||
                 'No overview available for this title yet.'}
             </p>
 
             <div className="mt-1 flex flex-wrap gap-3">
+              <Button
+                onClick={() => {
+                  providersRef.current?.focus({ preventScroll: true })
+                  providersRef.current?.scrollIntoView({ block: 'start' })
+                }}
+              >
+                <GlobeIcon />
+                Where to watch
+              </Button>
               {trailer && (
                 <Button
+                  variant="ghost"
                   onClick={() =>
                     setActiveVideo({ key: trailer.key, name: trailer.name })
                   }
@@ -460,8 +472,13 @@ export default function Details({ mediaType }) {
         </Container>
       </header>
 
-      <Container className="mt-16 grid grid-cols-[minmax(0,1fr)_356px] gap-12 max-[1080px]:grid-cols-1 max-[1080px]:gap-14">
-        <div className="flex min-w-0 flex-col gap-[60px]">
+      <Container className="mt-16 grid items-start gap-y-14 min-[1081px]:grid-cols-[minmax(0,1fr)_356px] min-[1081px]:grid-rows-[auto_1fr] min-[1081px]:gap-x-12 min-[1081px]:gap-y-6">
+        <WatchProviders
+          details={details}
+          ref={providersRef}
+          className="min-[1081px]:col-start-2 min-[1081px]:row-start-1"
+        />
+        <div className="flex min-w-0 flex-col gap-[60px] min-[1081px]:col-start-1 min-[1081px]:row-span-2 min-[1081px]:row-start-1">
           <section className="min-w-0">
             <SectionHeader eyebrow="Top billed" title="Cast" />
             <CastList cast={cast} />
@@ -489,9 +506,7 @@ export default function Details({ mediaType }) {
           )}
         </div>
 
-        <aside className="flex min-w-0 flex-col gap-6">
-          <WatchProviders details={details} />
-
+        <aside className="flex min-w-0 flex-col gap-6 min-[1081px]:col-start-2 min-[1081px]:row-start-2">
           <FactsList
             details={details}
             mediaType={mediaType}

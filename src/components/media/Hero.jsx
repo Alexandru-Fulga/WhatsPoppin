@@ -6,9 +6,7 @@ import Button from '../ui/Button'
 import Container from '../ui/Container'
 import Eyebrow from '../ui/Eyebrow'
 import RatingPill from '../ui/RatingPill'
-import { InfoIcon, PlayIcon } from '../ui/icons'
-
-const ROTATE_MS = 9000
+import { ChevronLeftIcon, ChevronRightIcon, InfoIcon, PlayIcon } from '../ui/icons'
 
 export default function Hero({ items = [], onWatchTrailer, trailerLoading }) {
   const [index, setIndex] = useState(0)
@@ -16,13 +14,9 @@ export default function Hero({ items = [], onWatchTrailer, trailerLoading }) {
   const backdropRefs = useRef([])
   const ctxRef = useRef(null)
 
-  useEffect(() => {
-    if (items.length < 2 || prefersReducedMotion()) return undefined
-    const timer = setTimeout(() => {
-      setIndex((value) => (value + 1) % items.length)
-    }, ROTATE_MS)
-    return () => clearTimeout(timer)
-  }, [index, items.length])
+  const moveSlide = (direction) => {
+    setIndex((current) => (current + direction + items.length) % items.length)
+  }
 
   useEffect(() => {
     if (items.length < 2) return undefined
@@ -182,7 +176,7 @@ export default function Hero({ items = [], onWatchTrailer, trailerLoading }) {
 
           <div data-hero-anim className="mt-1.5 flex flex-wrap gap-3.5">
             <Button
-              onClick={() => onWatchTrailer?.(active)}
+              onClick={(event) => onWatchTrailer?.(active, event.currentTarget)}
               disabled={trailerLoading}
             >
               <PlayIcon />
@@ -193,20 +187,43 @@ export default function Hero({ items = [], onWatchTrailer, trailerLoading }) {
               More info
             </Button>
           </div>
+          {items.length > 1 && (
+            <div className="flex items-center gap-2 min-[1025px]:hidden" role="group" aria-label="Featured titles">
+              <button
+                type="button"
+                aria-label="Previous featured title"
+                onClick={() => moveSlide(-1)}
+                className="grid size-11 place-items-center rounded-full border border-cloud/40 bg-ink/60 text-cloud hover:bg-ink"
+              >
+                <ChevronLeftIcon className="size-5" />
+              </button>
+              <span role="status" className="min-w-10 text-center text-sm font-medium text-cloud/90 tabular-nums">
+                {index + 1} / {items.length}
+                <span className="sr-only"> · {getTitle(active)}</span>
+              </span>
+              <button
+                type="button"
+                aria-label="Next featured title"
+                onClick={() => moveSlide(1)}
+                className="grid size-11 place-items-center rounded-full border border-cloud/40 bg-ink/60 text-cloud hover:bg-ink"
+              >
+                <ChevronRightIcon className="size-5" />
+              </button>
+            </div>
+          )}
         </div>
 
         {items.length > 1 && (
           <div
             className="hidden min-w-[216px] flex-col gap-4 pb-1.5 min-[1025px]:flex"
-            role="tablist"
+            role="group"
             aria-label="Featured titles"
           >
             {items.map((item, i) => (
               <button
                 key={item.id}
                 type="button"
-                role="tab"
-                aria-selected={i === index}
+                aria-pressed={i === index}
                 className={`flex flex-col items-start gap-2 text-left transition-opacity duration-300 ${
                   i === index ? 'opacity-100' : 'opacity-50 hover:opacity-85'
                 }`}
@@ -219,8 +236,8 @@ export default function Hero({ items = [], onWatchTrailer, trailerLoading }) {
                   {getTitle(item)}
                 </span>
                 <span
-                  className={`slide-bar block h-0.5 w-full rounded-full bg-cloud/25 ${
-                    i === index ? 'is-active' : ''
+                  className={`block h-0.5 w-full rounded-full ${
+                    i === index ? 'bg-cloud' : 'bg-cloud/25'
                   }`}
                 />
               </button>

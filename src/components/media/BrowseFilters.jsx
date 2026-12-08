@@ -9,6 +9,7 @@ import {
   SortIcon,
   TagIcon,
 } from '../ui/icons'
+import WatchRegionSelect from './WatchRegionSelect'
 
 const FIRST_YEAR = 1950
 
@@ -27,11 +28,17 @@ export default function BrowseFilters({
   const sortLabel = sortOptions.find((option) => option.value === sort)?.label
   const genreLabel = genres.find((item) => String(item.id) === genre)?.name
 
-  const years = useMemo(() => {
+  const decades = useMemo(() => {
     const current = new Date().getFullYear()
+    const newestDecade = Math.floor(current / 10) * 10
     return Array.from(
-      { length: current - FIRST_YEAR + 1 },
-      (_, index) => current - index
+      { length: (newestDecade - FIRST_YEAR) / 10 + 1 },
+      (_, index) => {
+        const decade = newestDecade - index * 10
+        const latest = Math.min(decade + 9, current)
+        const years = Array.from({ length: latest - decade + 1 }, (_, offset) => latest - offset)
+        return { decade, years }
+      }
     )
   }, [])
 
@@ -61,12 +68,14 @@ export default function BrowseFilters({
           <CloseIcon className="size-3.5" />
         </Chip>
       )}
+      {provider && <WatchRegionSelect />}
 
       <FilterDropdown
         label="Genres"
         value={genreLabel}
         icon={TagIcon}
         active={Boolean(genre)}
+        fullWidthOnMobile
         panelClassName="w-[min(420px,calc(100vw-40px))]"
       >
         {({ close }) => (
@@ -105,15 +114,16 @@ export default function BrowseFilters({
         value={year}
         icon={CalendarIcon}
         active={Boolean(year)}
+        fullWidthOnMobile
         panelClassName="w-[min(300px,calc(100vw-40px))]"
       >
         {({ close }) => (
-          <div className="grid max-h-[min(60vh,320px)] grid-cols-4 gap-1.5 overflow-y-auto p-1">
+          <div className="flex max-h-[min(50dvh,320px)] flex-col gap-3 overflow-y-auto p-1">
             <Chip
               as="button"
               type="button"
               active={!year}
-              className="col-span-4 justify-center"
+              className="justify-center"
               onClick={() => {
                 onChange('year', '')
                 close()
@@ -121,20 +131,27 @@ export default function BrowseFilters({
             >
               Any year
             </Chip>
-            {years.map((item) => (
-              <Chip
-                key={item}
-                as="button"
-                type="button"
-                active={String(item) === year}
-                className="justify-center"
-                onClick={() => {
-                  onChange('year', String(item))
-                  close()
-                }}
-              >
-                {item}
-              </Chip>
+            {decades.map(({ decade, years }) => (
+              <div key={decade} role="group" aria-label={`${decade}s`}>
+                <p className="mb-1.5 text-xs font-semibold text-muted" aria-hidden="true">{decade}s</p>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {years.map((item) => (
+                    <Chip
+                      key={item}
+                      as="button"
+                      type="button"
+                      active={String(item) === year}
+                      className="justify-center px-2"
+                      onClick={() => {
+                        onChange('year', String(item))
+                        close()
+                      }}
+                    >
+                      {item}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         )}
@@ -145,6 +162,7 @@ export default function BrowseFilters({
         value={sortLabel}
         icon={SortIcon}
         active={sort !== 'popular'}
+        fullWidthOnMobile
         panelClassName="w-[min(250px,calc(100vw-40px))]"
       >
         {({ close }) => (

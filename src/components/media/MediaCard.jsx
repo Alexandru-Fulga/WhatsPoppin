@@ -13,7 +13,9 @@ export default function MediaCard({
   const type = mediaType || getMediaType(item)
   const title = getTitle(item)
   const year = getYear(item)
-  const poster = imageUrl(item.poster_path, 'w342')
+  const isPerson = type === 'person'
+  const imagePath = isPerson ? item.profile_path : item.poster_path
+  const poster = imageUrl(imagePath, 'w342')
 
   return (
     <Link to={`/${type}/${item.id}`} className={`group flex flex-col gap-3 ${className}`}>
@@ -21,12 +23,9 @@ export default function MediaCard({
         {poster ? (
           <img
             src={poster}
-            srcSet={`${imageUrl(item.poster_path, 'w342')} 342w, ${imageUrl(
-              item.poster_path,
-              'w500'
-            )} 500w`}
+            srcSet={`${poster} 342w, ${imageUrl(imagePath, 'w500')} 500w`}
             sizes="(max-width: 420px) 44vw, (max-width: 900px) 30vw, 200px"
-            alt={`${title} poster`}
+            alt={isPerson ? '' : `${title} poster`}
             loading="lazy"
             decoding="async"
             className="size-full object-cover transition-transform duration-700 group-hover:scale-[1.06]"
@@ -47,11 +46,11 @@ export default function MediaCard({
           aria-hidden="true"
         />
 
-        <RatingPill score={item.vote_average} className="absolute top-2.5 right-2.5" />
+        {!isPerson && <RatingPill score={item.vote_average} className="absolute top-2.5 right-2.5" />}
 
         {showType && (
           <span className="absolute top-2.5 left-2.5 rounded-full bg-cloud/95 px-2.5 py-1 text-[0.66rem] font-bold tracking-[0.09em] text-ink uppercase">
-            {type === 'tv' ? 'Series' : 'Movie'}
+            {isPerson ? 'Person' : type === 'tv' ? 'Series' : 'Movie'}
           </span>
         )}
 
@@ -68,7 +67,9 @@ export default function MediaCard({
         <h3 className="line-clamp-2 font-sans text-[0.95rem] leading-[1.35] font-semibold text-foreground transition-colors duration-300 group-hover:text-flame">
           {title}
         </h3>
-        <p className="mt-0.5 text-[0.82rem] text-muted">{year || '—'}</p>
+        <p className="mt-0.5 text-[0.82rem] text-muted">
+          {isPerson ? item.known_for_department || 'Person' : year || '—'}
+        </p>
       </div>
     </Link>
   )

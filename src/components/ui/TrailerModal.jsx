@@ -1,28 +1,30 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { gsap, prefersReducedMotion } from '../../lib/gsap'
 import { CloseIcon } from './icons'
 
-export default function TrailerModal({ videoKey, title, onClose }) {
-  const overlayRef = useRef(null)
+export default function TrailerModal({ videoKey, title, onClose, returnFocus }) {
+  const dialogRef = useRef(null)
+  const panelRef = useRef(null)
+  const closeRef = useRef(null)
   const closingRef = useRef(false)
 
   const requestClose = () => {
     if (closingRef.current) return
     closingRef.current = true
 
-    if (prefersReducedMotion() || !overlayRef.current) {
+    if (prefersReducedMotion()) {
       onClose()
       return
     }
 
-    gsap.to('.trailer-modal__panel', {
+    gsap.to(panelRef.current, {
       opacity: 0,
       scale: 0.95,
       y: 14,
       duration: 0.24,
       ease: 'power2.in',
     })
-    gsap.to(overlayRef.current, {
+    gsap.to(dialogRef.current, {
       opacity: 0,
       duration: 0.26,
       ease: 'power2.in',
@@ -30,23 +32,24 @@ export default function TrailerModal({ videoKey, title, onClose }) {
     })
   }
 
-  useEffect(() => {
-    const handleKey = (event) => {
-      if (event.key === 'Escape') requestClose()
-    }
-
-    document.addEventListener('keydown', handleKey)
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    const panel = panelRef.current
+    const trigger = returnFocus ?? document.activeElement
+    const alreadyLocked = document.body.classList.contains('no-scroll')
+    dialog.showModal()
+    closeRef.current?.focus()
     document.body.classList.add('no-scroll')
 
     let ctx
     if (!prefersReducedMotion()) {
       ctx = gsap.context(() => {
-        gsap.from(overlayRef.current, {
+        gsap.from(dialog, {
           opacity: 0,
           duration: 0.3,
           ease: 'power2.out',
         })
-        gsap.from('.trailer-modal__panel', {
+        gsap.from(panel, {
           opacity: 0,
           scale: 0.93,
           y: 26,
@@ -54,33 +57,39 @@ export default function TrailerModal({ videoKey, title, onClose }) {
           ease: 'power3.out',
           delay: 0.05,
         })
-      }, overlayRef)
+      }, dialog)
     }
 
     return () => {
-      document.removeEventListener('keydown', handleKey)
-      document.body.classList.remove('no-scroll')
       ctx?.revert()
+      gsap.killTweensOf([dialog, panel])
+      dialog.close()
+      if (!alreadyLocked) document.body.classList.remove('no-scroll')
+      if (trigger instanceof HTMLElement && trigger.isConnected) {
+        trigger.focus({ preventScroll: true })
+      }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [returnFocus])
 
   return (
-    <div
-      className="fixed inset-0 z-200 grid place-items-center bg-ink-deep/82 p-6 backdrop-blur-md max-sm:p-3"
-      ref={overlayRef}
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none place-items-center overflow-y-auto bg-ink-deep/82 p-6 backdrop-blur-md backdrop:bg-transparent open:grid max-sm:p-3"
+      ref={dialogRef}
       aria-label={`${title} trailer`}
+      onCancel={(event) => {
+        event.preventDefault()
+        requestClose()
+      }}
       onClick={(event) => {
         if (event.target === event.currentTarget) requestClose()
       }}
     >
-      <div className="trailer-modal__panel w-[min(960px,100%)] overflow-hidden rounded-3xl border border-cloud/15 bg-ink-deep shadow-float">
+      <div ref={panelRef} className="trailer-modal__panel w-[min(960px,100%)] overflow-hidden rounded-3xl border border-cloud/15 bg-ink-deep text-cloud shadow-float">
         <div className="flex items-center justify-between gap-4 px-5 py-4">
           <h3 className="truncate text-[1.05rem] text-cloud">{title} — Official Trailer</h3>
           <button
             type="button"
+            ref={closeRef}
             className="grid size-[38px] shrink-0 place-items-center rounded-full bg-cloud/10 text-cloud transition-all duration-300 hover:rotate-90 hover:bg-cloud/20 hover:text-white"
             onClick={requestClose}
             aria-label="Close trailer"
@@ -97,6 +106,6 @@ export default function TrailerModal({ videoKey, title, onClose }) {
           />
         </div>
       </div>
-    </div>
+    </dialog>
   )
 }

@@ -9,6 +9,7 @@ export default function SearchInput({
   placeholder = 'Search movies, series, people…',
   ariaLabel = 'Search movies, TV shows and people',
   autoFocus = false,
+  combobox,
 }) {
   const dark = variant === 'dark'
 
@@ -28,7 +29,7 @@ export default function SearchInput({
         className={`pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 transition-colors ${iconClasses}`}
       />
       <input
-        className={`w-full rounded-full border-[1.5px] py-3 pr-11 pl-11 text-[0.92rem] transition-all duration-300 focus:outline-none [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden ${inputClasses}`}
+        className={`w-full rounded-full border-[1.5px] py-3 pr-11 pl-11 text-[0.92rem] transition-all duration-300 focus:outline-none max-sm:text-base [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden ${inputClasses}`}
         type="search"
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -38,6 +39,7 @@ export default function SearchInput({
         aria-label={ariaLabel}
         autoComplete="off"
         autoFocus={autoFocus}
+        {...combobox}
       />
       {value && (
         <button

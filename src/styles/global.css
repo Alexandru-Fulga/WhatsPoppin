@@ -257,35 +257,11 @@
       var(--color-crimson) 100%
     );
   }
-
-  .slide-bar {
-    position: relative;
-    overflow: hidden;
-  }
-
-  .slide-bar::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: var(--color-cloud);
-    transform: scaleX(0);
-    transform-origin: left;
-  }
-
-  .slide-bar.is-active::after {
-    animation: hero-progress 9s linear forwards;
-  }
 }
 
 @keyframes shimmer {
   100% {
     transform: translateX(100%);
-  }
-}
-
-@keyframes hero-progress {
-  to {
-    transform: scaleX(1);
   }
 }
 
